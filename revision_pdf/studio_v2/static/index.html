@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Rebuttal Studio · SMART-NP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">R</span>
+    <div class="brand-text"><b>Rebuttal Studio</b><small>SMART-NP · revision</small></div>
+  </div>
+  <nav id="tabs" class="tabs" aria-label="Files"></nav>
+  <div class="top-actions">
+    <span id="status" class="pill" aria-live="polite">Loading…</span>
+    <label class="auto" title="Compile after every save"><input type="checkbox" id="autoCompile"> Auto</label>
+    <button id="btnCompile" class="btn primary" title="Save &amp; compile (Ctrl/⌘+S)">
+      <svg viewBox="0 0 24 24" width="15" height="15"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+      Recompile
+    </button>
+  </div>
+</header>
+
+<main class="layout" id="layout">
+  <!-- Sidebar: outline + Codex + Claude -->
+  <aside class="sidebar" id="sidebar">
+    <div class="seg" role="tablist">
+      <button role="tab" data-pane="outline" class="active">
+        <svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        Outline
+      </button>
+      <button role="tab" data-pane="codex">
+        <span aria-hidden="true">⌘</span> Codex
+      </button>
+      <button role="tab" data-pane="claude">
+        <svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" fill="currentColor"/></svg>
+        Claude
+      </button>
+    </div>
+
+    <section class="pane active" id="pane-outline">
+      <div class="outline-head">
+        <input id="outlineFilter" type="search" placeholder="Filter comments & sections…" aria-label="Filter outline">
+      </div>
+      <div id="outline" class="outline"></div>
+      <p class="hint">Click an item → editor &amp; PDF jump there. <kbd>✦</kbd> asks the selected assistant about it.</p>
+    </section>
+
+    <section class="pane" id="pane-codex">
+      <div class="chat-head">
+        <span id="codex-chatModel" class="muted">New conversation</span>
+        <button id="codex-btnNewChat" class="btn ghost sm" title="Start a new conversation">New chat</button>
+      </div>
+      <div class="session-picker">
+        <label for="codex-sessionSelect">저장된 세션</label>
+        <div class="session-row">
+          <select id="codex-sessionSelect" aria-label="불러올 세션 선택"><option value="">세션 선택…</option></select>
+          <button id="codex-btnRefreshSessions" class="btn ghost sm" title="세션 목록 새로고침">↻</button>
+          <button id="codex-btnLoadSession" class="btn sm">불러오기</button>
+        </div>
+        <small id="codex-sessionInfo" class="muted">새 대화</small>
+      </div>
+      <div class="chat-settings">
+        <label for="codex-model">Model
+          <select id="codex-model" disabled><option value="">CLI default</option></select>
+          <input id="codex-customModel" placeholder="모델 ID 직접 입력" aria-label="직접 입력할 모델 ID" autocomplete="off" spellcheck="false" hidden disabled>
+        </label>
+        <label for="codex-effort">Reasoning effort
+          <select id="codex-effort" disabled><option value="">CLI default</option></select>
+        </label>
+        <small>설정 자동 저장 · 변경 시 새 대화 시작</small>
+      </div>
+      <div id="codex-chat" class="chat">
+        <div class="chat-empty">
+          <div class="spark">✦</div>
+          <p><b>Codex는 이 폴더의 파일을 직접 읽고 수정합니다.</b></p>
+          <p class="muted">에디터에서 텍스트를 선택하고 <kbd>Ctrl</kbd>+<kbd>L</kbd> → 선택 영역이 문맥으로 붙습니다. 수정이 끝나면 에디터가 자동 새로고침 &amp; 재컴파일됩니다.</p>
+        </div>
+      </div>
+      <div class="composer">
+        <div id="codex-ctxChip" class="ctx-chip"></div>
+        <div class="quick">
+          <button data-q="이 리뷰어 코멘트에 대한 response를 review.md 메모와 실험 결과를 근거로 초안 작성/개선해줘. rebutal.tex에 직접 반영해줘.">Draft response</button>
+          <button data-q="선택한 부분을 학술 영어로 다듬어줘(간결, 공손, 가르치는 말투 X). 파일에 직접 반영해줘.">Polish English</button>
+          <button data-q="선택한 부분을 의미 유지하면서 30% 정도 짧게 줄여줘. 파일에 직접 반영해줘.">Shorten</button>
+          <button data-q="이 response에서 언급한 수치/표/섹션 번호가 main_paper.tex, suppl.tex와 일치하는지 확인하고 불일치만 알려줘. 수정은 하지 마.">Check consistency</button>
+        </div>
+        <div class="input-row">
+          <textarea id="codex-prompt" rows="3" placeholder="Codex에게 요청… (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+          <button id="codex-btnSend" class="btn send" title="Send (Enter)">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 11l18-8-8 18-2-8z" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-claude">
+      <div class="chat-head">
+        <span id="chatModel" class="muted">New conversation</span>
+        <button id="btnNewChat" class="btn ghost sm" title="Start a new conversation">New chat</button>
+      </div>
+      <div class="session-picker">
+        <label for="sessionSelect">저장된 세션</label>
+        <div class="session-row">
+          <select id="sessionSelect" aria-label="불러올 세션 선택"><option value="">세션 선택…</option></select>
+          <button id="btnRefreshSessions" class="btn ghost sm" title="세션 목록 새로고침">↻</button>
+          <button id="btnLoadSession" class="btn sm">불러오기</button>
+        </div>
+        <small id="sessionInfo" class="muted">새 대화</small>
+      </div>
+      <div class="chat-settings">
+        <label for="model">Model
+          <select id="model" disabled><option value="">CLI default</option></select>
+          <input id="customModel" placeholder="모델 ID 직접 입력" aria-label="직접 입력할 모델 ID" autocomplete="off" spellcheck="false" hidden disabled>
+        </label>
+        <label for="effort">Reasoning effort
+          <select id="effort" disabled><option value="">CLI default</option></select>
+        </label>
+        <small>설정 자동 저장 · 변경 시 새 대화 시작</small>
+      </div>
+      <div id="chat" class="chat">
+        <div class="chat-empty">
+          <div class="spark">✦</div>
+          <p><b>Claude는 이 폴더의 파일을 직접 읽고 수정합니다.</b></p>
+          <p class="muted">에디터에서 텍스트를 선택하고 <kbd>Ctrl</kbd>+<kbd>L</kbd> → 선택 영역이 문맥으로 붙습니다. 수정이 끝나면 에디터가 자동 새로고침 &amp; 재컴파일됩니다.</p>
+        </div>
+      </div>
+      <div class="composer">
+        <div id="ctxChip" class="ctx-chip"></div>
+        <div class="quick">
+          <button data-q="이 리뷰어 코멘트에 대한 response를 review.md 메모와 실험 결과를 근거로 초안 작성/개선해줘. rebutal.tex에 직접 반영해줘.">Draft response</button>
+          <button data-q="선택한 부분을 학술 영어로 다듬어줘(간결, 공손, 가르치는 말투 X). 파일에 직접 반영해줘.">Polish English</button>
+          <button data-q="선택한 부분을 의미 유지하면서 30% 정도 짧게 줄여줘. 파일에 직접 반영해줘.">Shorten</button>
+          <button data-q="이 response에서 언급한 수치/표/섹션 번호가 main_paper.tex, suppl.tex와 일치하는지 확인하고 불일치만 알려줘. 수정은 하지 마.">Check consistency</button>
+        </div>
+        <div class="input-row">
+          <textarea id="prompt" rows="3" placeholder="Claude에게 요청… (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+          <button id="btnSend" class="btn send" title="Send (Enter)">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 11l18-8-8 18-2-8z" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+  </aside>
+  <div class="gutter" data-resize="sidebar" title="Drag to resize"></div>
+
+  <!-- Editor -->
+  <section class="editor-col">
+    <div class="pane-bar">
+      <span id="fileLabel" class="file-label"></span>
+      <span id="dirty" class="dirty" hidden>●</span>
+      <div class="spacer"></div>
+      <button id="btnAsk" class="btn ghost sm" title="Ask Codex about selection (Ctrl/⌘+L)">✦ Ask Codex</button>
+      <button id="btnFwd" class="btn ghost sm" title="Show cursor position in PDF (Ctrl/⌘+J)">Go to PDF →</button>
+    </div>
+    <div id="banner" class="banner" hidden></div>
+    <div id="editor" class="editor"></div>
+  </section>
+  <div class="gutter" data-resize="editor" title="Drag to resize"></div>
+
+  <!-- Preview -->
+  <section class="preview-col">
+    <div class="pane-bar">
+      <span id="pdfLabel" class="file-label muted">Preview</span>
+      <div class="spacer"></div>
+      <button id="btnPdf" class="btn ghost sm" title="Download the compiled PDF">↓ PDF</button>
+      <button id="btnZip" class="btn ghost sm" title="Download source as .zip: this .tex, its figures and bibliography, and the PDF">↓ ZIP</button>
+      <button id="btnLog" class="btn ghost sm" title="Show compile log">Log</button>
+      <div class="zoom">
+        <button id="zoomOut" class="btn ghost sm" aria-label="Zoom out">−</button>
+        <span id="zoomVal">100%</span>
+        <button id="zoomIn" class="btn ghost sm" aria-label="Zoom in">+</button>
+      </div>
+      <span id="pageInfo" class="muted pageinfo"></span>
+    </div>
+    <div id="preview" class="preview">
+      <div id="pages" class="pages"></div>
+      <article id="mdview" class="mdview" hidden></article>
+    </div>
+    <div id="logPanel" class="log-panel" hidden>
+      <div class="log-head"><b>Compile log</b><div id="errList" class="err-list"></div><button id="logClose" class="btn ghost sm">Close</button></div>
+      <pre id="logText"></pre>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/stex/stex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/markdown/markdown.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/search.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/jump-to-line.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

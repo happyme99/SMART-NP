@@ -1,0 +1,39 @@
+{
+  "name": "rebuttal-studio-v2",
+  "displayName": "Rebuttal Studio v2",
+  "description": "One-click launcher for the SMART-NP Rebuttal Studio v2 (LaTeX + PDF + Codex + Claude).",
+  "version": "0.2.0",
+  "publisher": "happyme99",
+  "engines": { "vscode": "^1.80.0" },
+  "extensionKind": ["workspace"],
+  "main": "./extension.js",
+  "activationEvents": ["onView:rebuttalStudioV2.launcher", "onCommand:rebuttalStudioV2.open"],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [{ "id": "rebuttalStudioV2", "title": "Rebuttal Studio v2", "icon": "media/icon.svg" }]
+    },
+    "views": {
+      "rebuttalStudioV2": [{ "type": "webview", "id": "rebuttalStudioV2.launcher", "name": "Launcher" }]
+    },
+    "commands": [
+      { "command": "rebuttalStudioV2.open", "title": "Open Rebuttal Studio v2" },
+      { "command": "rebuttalStudioV2.restart", "title": "Rebuttal Studio v2: Restart Server" }
+    ],
+    "configuration": {
+      "title": "Rebuttal Studio v2",
+      "properties": {
+        "rebuttalStudioV2.serverScript": {
+          "type": "string",
+          "default": "",
+          "description": "Path to studio_v2/server.py (empty: look in the workspace)"
+        },
+        "rebuttalStudioV2.port": { "type": "number", "default": 8878 },
+        "rebuttalStudioV2.python": { "type": "string", "default": "python3" },
+        "rebuttalStudioV2.openOnClick": {
+          "type": "boolean", "default": true,
+          "description": "Open the studio tab as soon as the activity-bar icon is clicked."
+        }
+      }
+    }
+  }
+}
